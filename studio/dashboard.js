@@ -39,8 +39,12 @@
   function internal(r) { return /internal/i.test(g(r, 'Event')); }
   // Kartu tanpa _src (mis. agenda Internal dari tab AGENDA) tidak ada di EVENT DATA → hanya baca.
   /* tanda merah: kolom wajib yang masih kosong (mengikuti warna merah di tab EVENT DATA) */
+  function sesiLewat(r) {          // tanggal sesi sebelum hari ini (WITA)
+    var b = bulanDariTgl(g(r, 'Tanggal')), m = String(g(r, 'Tanggal')).match(/^\s*(\d{1,2})/);
+    return !!(b.key && m) && (b.key + '-' + (+m[1] < 10 ? '0' : '') + (+m[1])) < hariIniISO();
+  }
   function kurangEvent(r) {        // → daftar kolom kosong; kosong = aman
-    if (internal(r) || g(r, 'Status').toLowerCase().indexOf('selesai') >= 0) return [];
+    if (internal(r) || g(r, 'Status').toLowerCase().indexOf('selesai') >= 0 || sesiLewat(r)) return [];
     return ['FG 1', 'VG'].filter(function (k) { return !isi(g(r, k)); });
   }
   function kurangFoto(r) { return stFoto(r) !== 'selesai' && !isi(g(r, 'Editor foto')); }
@@ -169,7 +173,9 @@
     }
     var curBln = F.event.bln;
     var rows = curBln ? allRows.filter(function (r) { return bulanDariTgl(g(r, 'Tanggal')).key === curBln; }) : allRows;
-    var st = function (r) { var s = g(r, 'Status').toLowerCase(); return s.indexOf('selesai') >= 0 ? 'lewat' : 'nanti'; };
+    // Sesi dianggap lewat bila statusnya Selesai ATAU tanggalnya sudah lewat (sebelum hari ini, WITA),
+    // walaupun status di spreadsheet masih "Terjadwal".
+    var st = function (r) { var s = g(r, 'Status').toLowerCase(); return s.indexOf('selesai') >= 0 || sesiLewat(r) ? 'lewat' : 'nanti'; };
     var n = { nanti: 0, lewat: 0 }; rows.forEach(function (r) { n[st(r)]++; });
     var tanpa = rows.filter(function (r) { return kurangEvent(r).length; }).length;
     var evSet = {}; rows.forEach(function (r) { var nm = g(r, 'Event').replace(/^\W+\s*/, '').trim(); if (nm && !internal(r)) evSet[nm.toLowerCase()] = 1; });
@@ -218,7 +224,7 @@
         else if (kurang.indexOf(k[0]) >= 0) tim.push('<span class="tag merah">' + k[0] + ' kosong</span>');
       });
       if (isi(g(r, 'Add-on'))) tim.push('<span class="tag">+ ' + esc(g(r, 'Add-on')) + '</span>');
-      var pill = lewat ? '<span class="pill s0">Selesai</span>' : '<span class="pill s1">' + esc(g(r, 'Status') || 'Terjadwal') + '</span>';
+      var pill = lewat ? '<span class="pill s0">' + (g(r, 'Status').toLowerCase().indexOf('selesai') >= 0 ? 'Selesai' : 'Sudah lewat') + '</span>' : '<span class="pill s1">' + esc(g(r, 'Status') || 'Terjadwal') + '</span>';
       var cat = isi(g(r, 'Catatan')) ? '<span class="cat">' + esc(g(r, 'Catatan')) + '</span>' : '';
       return kepala + kartu(tglBox(g(r, 'Tanggal'), g(r, 'Hari')) +
         '<span class="main"><span class="nm">' + esc(g(r, 'Event').replace(/^\W+\s*/, '')) + ' <span class="sub">· ' + esc(g(r, 'Sesi')) + '</span></span>' +
