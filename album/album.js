@@ -326,6 +326,22 @@
       /* tampilan klien — selaras otomatis dengan studio/config.json */
       '.alb-kl{position:fixed;inset:44px 0 0;overflow:auto;background:var(--a-bg);color:var(--a-ink);font:15px/1.55 var(--a-font-body);-webkit-overflow-scrolling:touch}',
       '.alb-kl.mode-tab{inset:0;z-index:2147483000}',
+      '.alb-live .livedot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e5484d;margin-right:6px;vertical-align:middle;animation:lvp 1.6s ease-in-out infinite}',
+      '@keyframes lvp{50%{opacity:.25}}',
+      '.alb-live .lv-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}',
+      '@media (min-width:700px){.alb-live .lv-grid{grid-template-columns:repeat(3,1fr)}}',
+      '@media (min-width:1000px){.alb-live .lv-grid{grid-template-columns:repeat(4,1fr)}}',
+      '.alb.alb-live .lv-item{display:block;width:100%;aspect-ratio:1;border:0;padding:0;border-radius:10px;overflow:hidden;position:relative;background:#e3dad2;cursor:zoom-in;min-height:80px}',
+      '.alb-live .lv-item img{width:100%;height:100%;object-fit:cover;display:block}',
+      '.alb-live .lv-item span{position:absolute;left:8px;bottom:8px;font-size:11px;font-weight:600;color:#fff;background:rgba(0,0,0,.45);border-radius:999px;padding:2px 8px}',
+      '.alb-live .lv-item.baru{outline:3px solid #B08A57;outline-offset:-3px}',
+      '.alb-live .lv-lb{position:fixed;inset:0;z-index:5;background:rgba(20,12,16,.96);display:flex;align-items:center;justify-content:center}',
+      '.alb-live .lv-lb[hidden]{display:none}',
+      '.alb-live .lv-lb img{max-width:100%;max-height:calc(100% - 72px);object-fit:contain}',
+      '.alb-live .lv-bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));color:#F8F0E9;font-size:14px}',
+      '.alb.alb-live .lv-bar button,.alb-live .lv-bar a{border:1px solid rgba(248,240,233,.4);background:transparent;color:#F8F0E9;border-radius:999px;padding:8px 14px;font:inherit;font-weight:600;text-decoration:none;min-height:40px;cursor:pointer}',
+      '.alb.alb-live .lv-nav{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:64px;border:0;background:rgba(0,0,0,.35);color:#fff;font-size:34px;cursor:pointer;border-radius:10px}',
+      '.alb-live .lv-nav.kiri{left:8px}.alb-live .lv-nav.kanan{right:8px}',
       '.alb-kl[hidden]{display:none!important}',
       '.alb-kl .khd{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;background:var(--a-hdr-bg);color:var(--a-hdr-muted);border-bottom:1px solid var(--a-line);font-size:13px}',
       '.alb.alb-kl .khd .kembali{border:0;background:var(--a-kmb-bg);color:var(--a-kmb-ink);border-radius:var(--a-r-chip);padding:8px 14px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;min-height:40px}',
@@ -710,9 +726,121 @@
     }
   }
 
+  /* ======================= LIVE ======================= */
+  /* Tab "● Live" di galeri klien: foto JPG yang dikirim kamera (SnapBridge → HP Android → Google Drive folder "✅ LIVE")
+     tampil terbaru di atas dan diperbarui sendiri setiap 30 detik selama tab dibuka. Server: Album.gs (albumKlienLive). */
+  function Live(k) {
+    var D = null, box = null, tabEl = null, timer = null, lihatId = {}, idx = -1;
+    function ambil() { return api({ action: 'albumKlienLive', k: k }); }
+    ambil().then(function (r) { if (!r || !r.ada) return; D = r; pasangGaya(); tunggu(0); }).catch(function () { });
+
+    function cariAcuan() {
+      var semua = document.querySelectorAll('button, a, [role=tab], li'), vid = null, ken = null, alb = null;
+      Array.prototype.forEach.call(semua, function (e) {
+        if (e.closest('.alb') || e.hasAttribute('data-live-tab')) return;
+        var t = (e.textContent || '').replace(/\s+/g, ' ').trim();
+        if (t.length > 60) return;
+        if (!vid && /^\d?\s*Video/i.test(t)) vid = e;
+        if (!ken && /Kenangan/i.test(t)) ken = e;
+        if (!alb && /Pilih untuk Album/i.test(t)) alb = e;
+      });
+      return vid || ken || alb;
+    }
+    function tunggu(n) {
+      var a = cariAcuan();
+      if (a && a.parentNode) return pasang(a);
+      if (n < 120) setTimeout(function () { tunggu(n + 1); }, 500);
+    }
+    function ket() { return D.jumlah + ' foto · langsung'; }
+    function pasang(acuan) {
+      if (document.querySelector('[data-live-tab]')) return;
+      tabEl = acuan.cloneNode(true);
+      tabEl.setAttribute('data-live-tab', '1');
+      ['id', 'aria-selected', 'aria-current', 'href'].forEach(function (a) { tabEl.removeAttribute(a); });
+      Array.prototype.forEach.call(tabEl.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); });
+      ['on', 'active', 'aktif', 'sel', 'selected', 'is-active', 'current', 'hidden'].forEach(function (c) { tabEl.classList.remove(c); });
+      var w = document.createTreeWalker(tabEl, NodeFilter.SHOW_TEXT), n, teks = [];
+      while ((n = w.nextNode())) if (n.nodeValue.trim()) teks.push(n);
+      var judul = -1;
+      teks.forEach(function (t, i) {
+        var v = t.nodeValue.trim();
+        if (/^\d+$/.test(v) && judul < 0) t.nodeValue = t.nodeValue.replace(v, '●');
+        else if (judul < 0) { t.nodeValue = t.nodeValue.replace(v, 'Live'); judul = i; }
+        else t.nodeValue = t.nodeValue.replace(v, ket());
+      });
+      tabEl.onclick = function (e) { e.preventDefault(); e.stopPropagation(); buka(); };
+      // taruh setelah tab Album (bila ada), atau setelah tab acuan
+      var alb = document.querySelector('[data-alb-tab]');
+      var setelah = alb && alb.parentNode === acuan.parentNode ? alb : acuan;
+      setelah.parentNode.insertBefore(tabEl, setelah.nextSibling);
+      // (tab Album yang dipasang belakangan disisipkan tepat setelah Video, jadi urutannya tetap Video · Album · Live)
+      if (/[#&]live\b/.test(location.hash)) buka();
+    }
+    function setKet() {
+      if (!tabEl) return;
+      var w = document.createTreeWalker(tabEl, NodeFilter.SHOW_TEXT), n, x = [];
+      while ((n = w.nextNode())) if (n.nodeValue.trim()) x.push(n);
+      if (x.length > 2) x[x.length - 1].nodeValue = ket();
+    }
+    function jam(iso) { var d = new Date(iso); return isNaN(d) ? '' : ('0' + d.getHours()).slice(-2) + '.' + ('0' + d.getMinutes()).slice(-2); }
+    function buka() {
+      if (!box) {
+        box = el('<section class="alb-kl alb mode-tab alb-live" role="dialog" aria-modal="true" aria-label="Foto live"></section>');
+        document.body.appendChild(box);
+        box.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') { if (idx >= 0) tutupFoto(); else tutup(); }
+          if (idx >= 0 && e.key === 'ArrowRight') geser(1);
+          if (idx >= 0 && e.key === 'ArrowLeft') geser(-1);
+        });
+        box.onclick = function (e) {
+          var b = e.target.closest('[data-tutup],[data-i],[data-lb]'); if (!b) return;
+          if (b.hasAttribute('data-tutup')) return tutup();
+          if (b.dataset.i != null) return lihat(+b.dataset.i);
+          if (b.dataset.lb === 'x') return tutupFoto();
+          if (b.dataset.lb === 'n') return geser(1);
+          if (b.dataset.lb === 'p') return geser(-1);
+        };
+      }
+      gambar(true);
+      box.hidden = false; document.documentElement.style.overflow = 'hidden'; box.scrollTop = 0;
+      var t = box.querySelector('[data-tutup]'); if (t) t.focus();
+      clearInterval(timer);
+      timer = setInterval(function () { if (!box.hidden && document.visibilityState === 'visible') segarkan(); }, 30000);
+    }
+    function tutup() { box.hidden = true; idx = -1; document.documentElement.style.overflow = ''; clearInterval(timer); if (tabEl) tabEl.focus(); }
+    function segarkan() {
+      ambil().then(function (r) { if (r && r.ada) { var baru = r.jumlah !== D.jumlah; D = r; setKet(); if (baru && idx < 0) gambar(false); var w = box.querySelector('[data-waktu]'); if (w) w.textContent = 'Diperbarui ' + jam(r.waktu); } }).catch(function () { });
+    }
+    function gambar(awal) {
+      var f = D.foto;
+      box.innerHTML = '<div class="khd"><button type="button" class="kembali" data-tutup>← Kembali ke galeri</button><span><span class="livedot"></span>LIVE · <span data-waktu>Diperbarui ' + jam(D.waktu) + '</span></span></div>' +
+        '<div class="wrap" style="max-width:1100px"><div class="eyebrow">Foto langsung dari acara</div><h2>' + esc(D.nama) + '</h2>' +
+        '<p class="lead">' + f.length + ' foto, terbaru di atas. Halaman ini memperbarui sendiri setiap 30 detik. Foto final yang sudah diedit tetap dikirim terpisah.</p>' +
+        (f.length ? '<div class="lv-grid">' + f.map(function (x, i) {
+          var baru = !awal && !lihatId[x.id];
+          return '<button type="button" class="lv-item' + (baru ? ' baru' : '') + '" data-i="' + i + '" aria-label="Foto ' + esc(x.n) + ' pukul ' + jam(x.t) + '"' +
+            '><img loading="lazy" decoding="async" alt="" src="' + thumb(x.id, 600) + '"><span>' + jam(x.t) + '</span></button>';
+        }).join('') + '</div>' : '<div class="info">Belum ada foto. Foto akan muncul di sini begitu fotografer mulai memotret.</div>') + '</div>';
+      f.forEach(function (x) { lihatId[x.id] = 1; });
+    }
+    function lihat(i) {
+      idx = i; var x = D.foto[i]; if (!x) return;
+      var lb = box.querySelector('.lv-lb');
+      if (!lb) { lb = el('<div class="lv-lb" role="dialog" aria-label="Foto"></div>'); box.appendChild(lb); }
+      lb.innerHTML = '<img alt="" src="' + thumb(x.id, 1600) + '">' +
+        '<div class="lv-bar"><button type="button" data-lb="x">✕ Tutup</button><span>' + jam(x.t) + ' · ' + (i + 1) + ' / ' + D.foto.length + '</span>' +
+        '<a href="https://drive.google.com/uc?export=download&id=' + encodeURIComponent(x.id) + '" target="_blank" rel="noopener">⬇ Unduh</a></div>' +
+        (i > 0 ? '<button type="button" class="lv-nav kiri" data-lb="p" aria-label="Sebelumnya">‹</button>' : '') +
+        (i < D.foto.length - 1 ? '<button type="button" class="lv-nav kanan" data-lb="n" aria-label="Berikutnya">›</button>' : '');
+      lb.hidden = false; var t = lb.querySelector('[data-lb=x]'); if (t) t.focus();
+    }
+    function geser(d) { var n = idx + d; if (n >= 0 && n < D.foto.length) lihat(n); }
+    function tutupFoto() { var lb = box.querySelector('.lv-lb'); if (lb) lb.hidden = true; idx = -1; }
+  }
+
   window.AlbumTepi = {
     LAY: LAY, kotak: kotak, susunOtomatis: susunOtomatis, pxCetak: pxCetak, gambarHalaman: gambarHalaman,
     studio: function (root, opsi) { APP = opsi.app; muatCfg(); pasangGaya(); return Studio(root, opsi.kunci, opsi.toast); },
-    klien: function (opsi) { APP = opsi.app; muatCfg(); if (opsi.k) Klien(opsi.k, opsi); },
+    klien: function (opsi) { APP = opsi.app; muatCfg(); if (opsi.k) { Klien(opsi.k, opsi); if (opsi.mode === 'tab') { pasangGaya(); Live(opsi.k); } } },
   };
 })();
