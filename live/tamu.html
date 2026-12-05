@@ -27,6 +27,9 @@
   .grid button{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:10px;overflow:hidden;background:#e3dad2;cursor:zoom-in}
   .grid img{width:100%;height:100%;object-fit:cover;display:block}
   .grid span{position:absolute;left:8px;bottom:8px;font-size:11px;font-weight:600;color:#fff;background:rgba(0,0,0,.45);border-radius:999px;padding:2px 8px}
+  .fg{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+  .fg button{border:1px solid #d6c8bc;background:#fff;color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;min-height:40px;cursor:pointer}
+  .fg button[aria-pressed=true]{background:var(--plum);border-color:var(--plum);color:#F8F0E9}
   .grid button.baru{outline:3px solid var(--emas);outline-offset:-3px}
   .kosong{background:#fff;border:1px solid #e1d6cc;border-radius:14px;padding:18px;color:var(--muted);text-align:center}
   .lb{position:fixed;inset:0;z-index:10;background:rgba(20,12,16,.96);display:flex;align-items:center;justify-content:center}
@@ -55,7 +58,8 @@
 <script>
   var APP = 'https://script.google.com/macros/s/AKfycbw-JPq01HTHxvZ8WKSyY6nR40I8wEwPrNfW8CS8fhjV1-ELpqUAQYsTbr8T_tA6gzg/exec';
   var T = (new URLSearchParams(location.search).get('t') || '').replace(/[^a-f0-9]/g, '');
-  var D = null, dilihat = {}, idx = -1, awal = true, sidik = '';
+  var D = null, dilihat = {}, idx = -1, awal = true, sidik = '', saring = '';
+  function daftar() { var f = (D && D.foto) || []; return saring ? f.filter(function (x) { return x.fg === saring; }) : f; }
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function thumb(id, w) { return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + w; }
@@ -81,31 +85,39 @@
       .catch(function (e) { if (!D) $('isi').innerHTML = '<div class="kosong">' + esc(/tidak dikenal/i.test(e.message) ? 'Link tamu tidak dikenal. Pindai ulang QR code.' : 'Tidak bisa memuat foto. Periksa koneksi internet; halaman akan mencoba lagi.') + '</div>'; });
   }
   function gambar() {
-    var f = (D && D.foto) || [];
-    if (!f.length) { $('isi').innerHTML = '<div class="kosong">Belum ada foto. Foto akan muncul di sini begitu fotografer mulai memotret.</div>'; return; }
+    var semua = (D && D.foto) || [], fgs = [];
+    semua.forEach(function (x) { if (x.fg && fgs.indexOf(x.fg) < 0) fgs.push(x.fg); });
+    fgs.sort();
+    if (saring && fgs.indexOf(saring) < 0) saring = '';
+    var f = daftar();
+    if (!semua.length) { $('isi').innerHTML = '<div class="kosong">Belum ada foto. Foto akan muncul di sini begitu fotografer mulai memotret.</div>'; return; }
     if (idx >= 0) return;   // jangan ganggu yang sedang melihat foto besar
-    var sd = f.length + '|' + f[0].id;
+    var sd = saring + '|' + semua.length + '|' + semua[0].id;
     if (sd === sidik) return;   // tidak ada foto baru: jangan gambar ulang (gambar tidak berkedip, gulir tidak loncat)
     sidik = sd;
-    $('isi').innerHTML = '<div class="grid">' + f.map(function (x, i) {
+    var chip = fgs.length > 1 ? '<div class="fg" role="group" aria-label="Fotografer">' + [''].concat(fgs).map(function (g) {
+      return '<button type="button" data-fg="' + esc(g) + '" aria-pressed="' + (g === saring) + '">' + esc(g || 'Semua') + '</button>';
+    }).join('') + '</div>' : '';
+    $('isi').innerHTML = chip + '<div class="grid">' + f.map(function (x, i) {
       var baru = !awal && !dilihat[x.id];
       return '<button type="button" data-i="' + i + '" class="' + (baru ? 'baru' : '') + '" aria-label="Foto pukul ' + jam(x.t) + '"><img loading="lazy" decoding="async" alt="" src="' + thumb(x.id, 600) + '"><span>' + jam(x.t) + '</span></button>';
     }).join('') + '</div>';
-    f.forEach(function (x) { dilihat[x.id] = 1; }); awal = false;
+    semua.forEach(function (x) { dilihat[x.id] = 1; }); awal = false;
   }
   function lihat(i) {
-    var x = D.foto[i]; if (!x) return; idx = i;
+    var L = daftar(), x = L[i]; if (!x) return; idx = i;
     var lb = $('lb');
     lb.innerHTML = '<img alt="" src="' + thumb(x.id, 1600) + '">' +
-      '<div class="bar"><button type="button" data-lb="x">✕ Tutup</button><span>' + jam(x.t) + ' · ' + (i + 1) + ' / ' + D.foto.length + '</span>' +
+      '<div class="bar"><button type="button" data-lb="x">✕ Tutup</button><span>' + jam(x.t) + ' · ' + (i + 1) + ' / ' + L.length + '</span>' +
       '<a href="https://drive.google.com/uc?export=download&id=' + encodeURIComponent(x.id) + '" target="_blank" rel="noopener">⬇ Unduh</a></div>' +
       (i > 0 ? '<button type="button" class="nav kiri" data-lb="p" aria-label="Sebelumnya">‹</button>' : '') +
-      (i < D.foto.length - 1 ? '<button type="button" class="nav kanan" data-lb="n" aria-label="Berikutnya">›</button>' : '');
+      (i < L.length - 1 ? '<button type="button" class="nav kanan" data-lb="n" aria-label="Berikutnya">›</button>' : '');
     lb.hidden = false; lb.querySelector('[data-lb=x]').focus();
   }
   function tutup() { $('lb').hidden = true; idx = -1; sidik = ''; gambar(); }
   document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-i],[data-lb]'); if (!b) return;
+    var b = e.target.closest('[data-i],[data-lb],[data-fg]'); if (!b) return;
+    if (b.dataset.fg != null) { saring = b.dataset.fg; sidik = ''; return gambar(); }
     if (b.dataset.i != null) return lihat(+b.dataset.i);
     if (b.dataset.lb === 'x') return tutup();
     if (b.dataset.lb === 'n') return lihat(idx + 1);
@@ -113,7 +125,7 @@
   });
   document.addEventListener('keydown', function (e) {
     if (idx < 0) return;
-    if (e.key === 'Escape') tutup(); else if (e.key === 'ArrowRight') lihat(Math.min(idx + 1, D.foto.length - 1)); else if (e.key === 'ArrowLeft') lihat(Math.max(idx - 1, 0));
+    if (e.key === 'Escape') tutup(); else if (e.key === 'ArrowRight') lihat(Math.min(idx + 1, daftar().length - 1)); else if (e.key === 'ArrowLeft') lihat(Math.max(idx - 1, 0));
   });
   muat();
   setInterval(function () { if (document.visibilityState === 'visible') muat(); }, 30000);
