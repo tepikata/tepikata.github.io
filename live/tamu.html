@@ -55,7 +55,7 @@
 <script>
   var APP = 'https://script.google.com/macros/s/AKfycbw-JPq01HTHxvZ8WKSyY6nR40I8wEwPrNfW8CS8fhjV1-ELpqUAQYsTbr8T_tA6gzg/exec';
   var T = (new URLSearchParams(location.search).get('t') || '').replace(/[^a-f0-9]/g, '');
-  var D = null, dilihat = {}, idx = -1, awal = true;
+  var D = null, dilihat = {}, idx = -1, awal = true, sidik = '';
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function thumb(id, w) { return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + w; }
@@ -84,6 +84,9 @@
     var f = (D && D.foto) || [];
     if (!f.length) { $('isi').innerHTML = '<div class="kosong">Belum ada foto. Foto akan muncul di sini begitu fotografer mulai memotret.</div>'; return; }
     if (idx >= 0) return;   // jangan ganggu yang sedang melihat foto besar
+    var sd = f.length + '|' + f[0].id;
+    if (sd === sidik) return;   // tidak ada foto baru: jangan gambar ulang (gambar tidak berkedip, gulir tidak loncat)
+    sidik = sd;
     $('isi').innerHTML = '<div class="grid">' + f.map(function (x, i) {
       var baru = !awal && !dilihat[x.id];
       return '<button type="button" data-i="' + i + '" class="' + (baru ? 'baru' : '') + '" aria-label="Foto pukul ' + jam(x.t) + '"><img loading="lazy" decoding="async" alt="" src="' + thumb(x.id, 600) + '"><span>' + jam(x.t) + '</span></button>';
@@ -100,7 +103,7 @@
       (i < D.foto.length - 1 ? '<button type="button" class="nav kanan" data-lb="n" aria-label="Berikutnya">›</button>' : '');
     lb.hidden = false; lb.querySelector('[data-lb=x]').focus();
   }
-  function tutup() { $('lb').hidden = true; idx = -1; gambar(); }
+  function tutup() { $('lb').hidden = true; idx = -1; sidik = ''; gambar(); }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-i],[data-lb]'); if (!b) return;
     if (b.dataset.i != null) return lihat(+b.dataset.i);
