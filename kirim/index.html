@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2E1A24">
+<title>Tandai Terkirim — Tepi Kata</title>
+<style>
+  :root{--plum:#2E1A24;--krem:#F1EEEA;--muted:#6B5560;--hijau:#2f7d4f;--merah:#b3261e}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--krem);color:var(--plum);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{max-width:440px;margin:0 auto;padding:calc(48px + env(safe-area-inset-top,0px)) 16px 40px;text-align:center}
+  .merek{font-size:12px;letter-spacing:.24em;color:var(--muted)}
+  .ikon{font-size:56px;margin:24px 0 8px}
+  h1{font-size:22px;margin:0 0 8px}
+  p{color:var(--muted);margin:0 0 6px}
+  .ok h1{color:var(--hijau)} .gagal h1{color:var(--merah)}
+  button{margin-top:18px;border:0;background:var(--plum);color:#fff;border-radius:999px;padding:12px 22px;font:inherit;font-weight:600;min-height:46px;cursor:pointer}
+</style>
+</head>
+<body>
+<main id="m">
+  <div class="merek">TEPI KATA</div>
+  <div class="ikon">⏳</div>
+  <h1>Menandai…</h1>
+  <p>Sebentar ya.</p>
+</main>
+<script>
+const APP = 'https://script.google.com/macros/s/AKfycbw-JPq01HTHxvZ8WKSyY6nR40I8wEwPrNfW8CS8fhjV1-ELpqUAQYsTbr8T_tA6gzg/exec';
+const q = new URLSearchParams(location.search);
+const m = document.getElementById('m');
+function tampil(kelas, ikon, judul, teks, ulang) {
+  m.className = kelas;
+  m.innerHTML = '<div class="merek">TEPI KATA</div><div class="ikon"></div><h1></h1><p></p>' + (ulang ? '<button type="button">Coba lagi</button>' : '');
+  m.querySelector('.ikon').textContent = ikon;
+  m.querySelector('h1').textContent = judul;
+  m.querySelector('p').textContent = teks;
+  if (ulang) m.querySelector('button').onclick = kirim;
+}
+function kirim() {
+  tampil('', '⏳', 'Menandai…', 'Sebentar ya.');
+  fetch(APP, { method: 'POST', body: JSON.stringify({ action: 'albumKirimSudah', f: q.get('f') || '', s: q.get('s') || '' }) })
+    .then(r => r.json())
+    .then(j => {
+      if (!j.ok) return tampil('gagal', '⚠️', 'Gagal menandai', j.error || 'Coba lagi.', false);
+      const d = j.data || {};
+      tampil('ok', '✅', 'Tercatat sudah dikirim', (d.nama || 'Folder') + (d.klien ? ' — ' + d.klien : '') + '. Pengingat untuk folder ini dihentikan.', false);
+    })
+    .catch(() => tampil('gagal', '📶', 'Tidak tersambung', 'Periksa internet, lalu coba lagi.', true));
+}
+kirim();
+</script>
+</body>
+</html>
