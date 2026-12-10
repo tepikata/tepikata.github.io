@@ -25,6 +25,20 @@
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function thumb(id, w) { return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + w; }
+  function thumb2(id, w) { return 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(id) + '=w' + w; }
+  /* Foto Drive kadang gagal dimuat (thumbnail belum jadi untuk foto yang baru masuk, atau Drive membatasi
+     terlalu banyak permintaan). Coba alamat cadangan, lalu ulangi beberapa kali dengan jeda. */
+  function pasangFoto(img, id, w) {
+    var coba = 0;
+    img.onerror = function () {
+      coba++;
+      if (coba === 1) { img.src = thumb2(id, w); return; }
+      if (coba > 6) { img.classList.add('gagal'); return; }
+      setTimeout(function () { img.src = coba % 2 ? thumb2(id, w) : thumb(id, w) + '&c=' + coba; }, 4000 * coba);
+    };
+    img.onload = function () { img.classList.remove('gagal'); };
+    img.src = thumb(id, w);
+  }
   function salin(o) { return JSON.parse(JSON.stringify(o)); }
   function el(html) { var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; }
 
@@ -819,19 +833,21 @@
         (f.length ? '<div class="lv-grid">' + f.map(function (x, i) {
           var baru = !awal && !lihatId[x.id];
           return '<button type="button" class="lv-item' + (baru ? ' baru' : '') + '" data-i="' + i + '" aria-label="Foto ' + esc(x.n) + ' pukul ' + jam(x.t) + '"' +
-            '><img loading="lazy" decoding="async" alt="" src="' + thumb(x.id, 600) + '"><span>' + jam(x.t) + '</span></button>';
+            '><img loading="lazy" decoding="async" alt="" data-foto="' + esc(x.id) + '"><span>' + jam(x.t) + '</span></button>';
         }).join('') + '</div>' : '<div class="info">Belum ada foto. Foto akan muncul di sini begitu fotografer mulai memotret.</div>') + '</div>';
+      Array.prototype.forEach.call(box.querySelectorAll('img[data-foto]'), function (im) { pasangFoto(im, im.getAttribute('data-foto'), 480); });
       f.forEach(function (x) { lihatId[x.id] = 1; });
     }
     function lihat(i) {
       idx = i; var x = D.foto[i]; if (!x) return;
       var lb = box.querySelector('.lv-lb');
       if (!lb) { lb = el('<div class="lv-lb" role="dialog" aria-label="Foto"></div>'); box.appendChild(lb); }
-      lb.innerHTML = '<img alt="" src="' + thumb(x.id, 1600) + '">' +
+      lb.innerHTML = '<img alt="" data-besar="1">' +
         '<div class="lv-bar"><button type="button" data-lb="x">✕ Tutup</button><span>' + jam(x.t) + ' · ' + (i + 1) + ' / ' + D.foto.length + '</span>' +
         '<a href="https://drive.google.com/uc?export=download&id=' + encodeURIComponent(x.id) + '" target="_blank" rel="noopener">⬇ Unduh</a></div>' +
         (i > 0 ? '<button type="button" class="lv-nav kiri" data-lb="p" aria-label="Sebelumnya">‹</button>' : '') +
         (i < D.foto.length - 1 ? '<button type="button" class="lv-nav kanan" data-lb="n" aria-label="Berikutnya">›</button>' : '');
+      var bi = lb.querySelector('img[data-besar]'); if (bi) pasangFoto(bi, x.id, 1600);
       lb.hidden = false; var t = lb.querySelector('[data-lb=x]'); if (t) t.focus();
     }
     function geser(d) { var n = idx + d; if (n >= 0 && n < D.foto.length) lihat(n); }
