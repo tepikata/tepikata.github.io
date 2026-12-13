@@ -360,7 +360,7 @@
     document.getElementById('tlView').classList.add('hidden');
     Object.keys(V).forEach(function (k) { document.getElementById(V[k]).classList.toggle('hidden', k !== t); });
     var fr = document.querySelector('iframe'); if (fr) fr.inert = t !== 'klien';
-    var fab = document.getElementById('klienSettingsFab'); if (fab) fab.classList.toggle('hidden', t !== 'klien');
+    var fab = document.getElementById('klienSettingsFab'); if (fab) fab.classList.add('hidden'); // Setting cukup dari ikon ⚙ di kepala tab lain, agar tidak menutupi kartu klien
     if (t === 'baru') KlienBaru.tampil();
     Array.prototype.forEach.call(document.querySelectorAll('#tabbar button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
     if (t === 'event' || t === 'foto' || t === 'video') DashboardTab.tampil(t);
