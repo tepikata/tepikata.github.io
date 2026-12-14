@@ -819,7 +819,7 @@
       box.hidden = false; document.documentElement.style.overflow = 'hidden'; box.scrollTop = 0;
       var t = box.querySelector('[data-tutup]'); if (t) t.focus();
       clearInterval(timer);
-      timer = setInterval(function () { if (!box.hidden && document.visibilityState === 'visible') segarkan(); }, 30000);
+      timer = setInterval(function () { if (!box.hidden && document.visibilityState === 'visible') segarkan(); }, 10000);
     }
     function tutup() { box.hidden = true; idx = -1; document.documentElement.style.overflow = ''; clearInterval(timer); if (tabEl) tabEl.focus(); }
     function segarkan() {
