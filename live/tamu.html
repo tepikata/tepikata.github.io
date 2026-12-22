@@ -41,6 +41,21 @@
   .nav.kiri{left:8px}.nav.kanan{right:8px}
   button:focus-visible,a:focus-visible{outline:3px solid var(--emas);outline-offset:2px}
   footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
+  .bar .simpan{background:var(--emas);border-color:var(--emas);color:#1f1418}
+  .bar .simpan:disabled{opacity:.6}
+  .tip{position:absolute;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom,0px));text-align:center;font-size:13px;color:#e9dfd6;padding:0 16px;text-shadow:0 1px 2px #000}
+  .mode{margin-top:14px;border:1px solid rgba(248,240,233,.45);background:transparent;color:#F8F0E9;border-radius:999px;padding:10px 16px;font:inherit;font-weight:600;min-height:44px;cursor:pointer}
+  .ly{position:fixed;inset:0;z-index:20;background:#000;cursor:none}
+  .ly[hidden]{display:none}
+  .ly img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .8s}
+  .ly img.on{opacity:1}
+  .ly .cap{position:absolute;left:24px;bottom:18px;color:#fff;font:400 22px/1.1 "Bodoni Moda",Georgia,serif;text-shadow:0 1px 4px #000;opacity:.9}
+  .ly .cap small{display:block;font:600 12px/1.6 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:.2em;opacity:.8}
+  .ly .baru{position:absolute;right:20px;top:calc(16px + env(safe-area-inset-top,0px));background:#e5484d;color:#fff;font-weight:600;font-size:14px;padding:8px 12px;border-radius:999px;opacity:0;transition:opacity .4s}
+  .ly .baru.on{opacity:1}
+  .ly .kel{position:absolute;right:12px;bottom:12px;border:0;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:13px;padding:10px 14px;border-radius:999px;min-height:44px;cursor:pointer;opacity:0;transition:opacity .3s}
+  .ly:hover .kel,.ly.sentuh .kel{opacity:1}
+  @media (prefers-reduced-motion:reduce){.ly img,.dot{transition:none;animation:none}}
 </style>
 </head>
 <body>
@@ -48,6 +63,7 @@
   <div class="merek">TEPI KATA · FOTO LIVE</div>
   <h1 id="judul">Memuat…</h1>
   <div class="status"><span class="dot" aria-hidden="true"></span><span id="st">Foto langsung dari acara</span></div>
+  <button class="mode" id="keLayar" type="button">▶ Mode layar (TV / tablet)</button>
 </div></header>
 <main class="w">
   <p class="lead" id="lead">Foto masuk langsung dari kamera fotografer. Halaman ini memperbarui sendiri setiap 30 detik.</p>
@@ -55,6 +71,12 @@
   <footer>Foto final yang sudah diedit akan dikirim terpisah oleh Tepi Kata.</footer>
 </main>
 <div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Foto"></div>
+<div class="ly" id="ly" hidden>
+  <img id="lyA" alt=""><img id="lyB" alt="">
+  <div class="cap"><small>TEPI KATA · FOTO LIVE</small><span id="lyCap"></span></div>
+  <div class="baru" id="lyBaru">● FOTO BARU</div>
+  <button class="kel" id="lyKel" type="button">Keluar</button>
+</div>
 <script>
   var APP = 'https://script.google.com/macros/s/AKfycbw-JPq01HTHxvZ8WKSyY6nR40I8wEwPrNfW8CS8fhjV1-ELpqUAQYsTbr8T_tA6gzg/exec';
   var T = (new URLSearchParams(location.search).get('t') || '').replace(/[^a-f0-9]/g, '');
@@ -81,6 +103,7 @@
         $('judul').textContent = nama; document.title = 'Foto Live · ' + nama;
         $('st').textContent = 'Diperbarui ' + jam(D.waktu || new Date().toISOString()) + (D.jumlah ? ' · ' + D.jumlah + ' foto' : '');
         gambar();
+        if (lyAktif) lyDetak();
       })
       .catch(function (e) { if (!D) $('isi').innerHTML = '<div class="kosong">' + esc(/tidak dikenal/i.test(e.message) ? 'Link tamu tidak dikenal. Pindai ulang QR code.' : 'Tidak bisa memuat foto. Periksa koneksi internet; halaman akan mencoba lagi.') + '</div>'; });
   }
@@ -109,7 +132,8 @@
     var lb = $('lb');
     lb.innerHTML = '<img alt="" src="' + thumb(x.id, 1600) + '">' +
       '<div class="bar"><button type="button" data-lb="x">✕ Tutup</button><span>' + jam(x.t) + ' · ' + (i + 1) + ' / ' + L.length + '</span>' +
-      '<a href="https://drive.google.com/uc?export=download&id=' + encodeURIComponent(x.id) + '" target="_blank" rel="noopener">⬇ Unduh</a></div>' +
+      '<button type="button" class="simpan" data-lb="s">⬇ Simpan ke HP</button></div>' +
+      '<div class="tip" id="tip">Atau tekan lama fotonya → Download gambar</div>' +
       (i > 0 ? '<button type="button" class="nav kiri" data-lb="p" aria-label="Sebelumnya">‹</button>' : '') +
       (i < L.length - 1 ? '<button type="button" class="nav kanan" data-lb="n" aria-label="Berikutnya">›</button>' : '');
     lb.hidden = false; lb.querySelector('[data-lb=x]').focus();
@@ -120,6 +144,7 @@
     if (b.dataset.fg != null) { saring = b.dataset.fg; sidik = ''; return gambar(); }
     if (b.dataset.i != null) return lihat(+b.dataset.i);
     if (b.dataset.lb === 'x') return tutup();
+    if (b.dataset.lb === 's') return simpan(b);
     if (b.dataset.lb === 'n') return lihat(idx + 1);
     if (b.dataset.lb === 'p') return lihat(idx - 1);
   });
@@ -127,6 +152,67 @@
     if (idx < 0) return;
     if (e.key === 'Escape') tutup(); else if (e.key === 'ArrowRight') lihat(Math.min(idx + 1, daftar().length - 1)); else if (e.key === 'ArrowLeft') lihat(Math.max(idx - 1, 0));
   });
+  function simpan(tb) {
+    var x = daftar()[idx], tip = $('tip'); if (!x || tb.disabled) return;
+    tb.disabled = true; tb.textContent = 'Menyiapkan…';
+    fetch(APP, { method: 'POST', body: JSON.stringify({ action: 'albumTamuFoto', t: T, id: x.id }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.ok || !j.data || !j.data.data) throw new Error(j.error || 'Gagal');
+        var m = /^data:([^;]+);base64,(.*)$/.exec(j.data.data); if (!m) throw new Error('Gagal');
+        var bin = atob(m[2]), u8 = new Uint8Array(bin.length);
+        for (var k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+        var url = URL.createObjectURL(new Blob([u8], { type: m[1] }));
+        var a = document.createElement('a'); a.href = url;
+        a.download = 'Tepi Kata Live ' + String(rapi(D.nama)).replace(/[\\/:*?"<>|&]/g, '').replace(/\s+/g, ' ').trim() + ' ' + jam(x.t).replace('.', '') + '-' + (idx + 1) + '.jpg';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+        tb.textContent = 'Tersimpan ✓'; if (tip) tip.textContent = 'Cek di Galeri / folder Download HP.';
+      })
+      .catch(function () {
+        tb.disabled = false; tb.textContent = '⬇ Coba lagi';
+        if (tip) tip.textContent = 'Belum berhasil. Tekan lama fotonya → Download gambar';
+      });
+  }
+
+  /* ---- Mode layar: untuk TV / tablet / proyektor di acara. Foto baru langsung tampil, selain itu berganti tiap 6 detik. ---- */
+  var ly = $('ly'), lyAktif = false, lyDepan = 'lyA', lyPos = 0, lyTerbaru = null, lyTahan = 0, lyKunci = null, lyTb = 0;
+  function lyFoto() { return (D && D.foto) || []; }
+  function lyTampil(x, baru) {
+    if (!x) return;
+    var bel = $(lyDepan === 'lyA' ? 'lyB' : 'lyA'), dep = $(lyDepan);
+    bel.onload = function () {
+      bel.className = 'on'; dep.className = ''; lyDepan = bel.id;
+      $('lyCap').textContent = D ? rapi(D.nama) : '';
+      var tb = $('lyBaru'); tb.className = baru ? 'baru on' : 'baru';
+      clearTimeout(lyTb); if (baru) lyTb = setTimeout(function () { tb.className = 'baru'; }, 5000);
+    };
+    bel.src = thumb(x.id, 2000);
+  }
+  function lyDetak() {
+    var f = lyFoto(); if (!lyAktif || !f.length) return;
+    if (f[0].id !== lyTerbaru) { var awal = lyTerbaru === null; lyTerbaru = f[0].id; lyPos = 0; lyTahan = Date.now() + 9000; lyTampil(f[0], !awal); return; }
+    if (Date.now() < lyTahan) return;
+    lyPos = (lyPos + 1) % Math.min(f.length, 40); lyTampil(f[lyPos], false);
+  }
+  function masukLayar() {
+    lyAktif = true; ly.hidden = false; lyTerbaru = null;
+    try { var el = document.documentElement, r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); if (r && r.catch) r.catch(function () {}); } catch (e) {}
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (k) { lyKunci = k; }, function () {}); } catch (e) {}
+    lyDetak();
+  }
+  function keluarLayar() {
+    lyAktif = false; ly.hidden = true;
+    try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+    try { if (lyKunci) lyKunci.release(); } catch (e) {} lyKunci = null;
+  }
+  $('keLayar').onclick = masukLayar;
+  $('lyKel').onclick = function (e) { e.stopPropagation(); keluarLayar(); };
+  ly.addEventListener('touchstart', function () { ly.classList.add('sentuh'); setTimeout(function () { ly.classList.remove('sentuh'); }, 3000); });
+  document.addEventListener('visibilitychange', function () { if (lyAktif && document.visibilityState === 'visible' && navigator.wakeLock) try { navigator.wakeLock.request('screen').then(function (k) { lyKunci = k; }, function () {}); } catch (e) {} });
+  setInterval(lyDetak, 6000);
+  if (new URLSearchParams(location.search).get('layar') === '1') masukLayar();
+
   muat();
   setInterval(function () { if (document.visibilityState === 'visible') muat(); }, 10000);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") muat(); });
